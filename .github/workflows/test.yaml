@@ -3,53 +3,76 @@ name: Test
 on:
   push:
     branches:
-    - main
+      - main
   pull_request:
+  schedule:
+    - cron: "0 0 * * 0"
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+permissions: {}
+
 jobs:
-  integration:
-    name: Integration
+  lint:
+    name: Lint
+    permissions:
+      contents: read
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v6
-    - uses: actions/setup-node@v6
-      with:
-        node-version-file: package.json
-    - run: npm install
-    - run: npm run build
-    - run: npm run check
-    - uses: typesafegithub/github-actions-typing@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: j178/prek-action@ffc18817213fd6a7359ef0c4a8f3bcbc1590bee2 # v3.1.2
+
+  integration:
+    name: Integration
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: package.json
+      - run: npm install
+      - run: npm run build
+      - run: npm run check
+      - uses: typesafegithub/github-actions-typing@9ddf35b71a482be7d8922b28e8d00df16b77e315 # v2.2.2
 
   end-to-end:
     name: End-to-end
+    permissions:
+      contents: read
     runs-on: ${{ matrix.os }}
     steps:
-    - uses: actions/checkout@v6
-    - uses: actions/setup-node@v6
-      with:
-        node-version-file: package.json
-    - run: npm install
-    - run: npm run build
-    - uses: hendrikmuhs/ccache-action@v1.2
-      with:
-        key: ${{ runner.os }}
-        restore-keys: ${{ runner.os }}
-    - uses: ./
-      id: action
-    - name: Validate PATH updates
-      run: |
-        sclang -v
-        scsynth -v
-        supernova -v
-    - name: Validate action outputs
-      run: |
-        ${{ steps.action.outputs.sclang_path }} -v
-        ${{ steps.action.outputs.scsynth_path }} -v
-        ${{ steps.action.outputs.supernova_path }} -v
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: package.json
+      - run: npm install
+      - run: npm run build
+      - uses: hendrikmuhs/ccache-action@c8eb9d11a6190c4bad1cf7dbe822b648672895ae # v1.2.27
+        with:
+          key: ${{ matrix.os }}-supercollider
+          restore-keys: ${{ matrix.os }}-supercollider
+      - uses: $/
+        id: action
+      - name: Validate PATH updates
+        run: |
+          sclang -v
+          scsynth -v
+          supernova -v
+      - name: Validate action outputs
+        run: | # zizmor: ignore[template-injection]
+          ${{ steps.action.outputs.sclang_path }} -v
+          ${{ steps.action.outputs.scsynth_path }} -v
+          ${{ steps.action.outputs.supernova_path }} -v
     strategy:
       fail-fast: false
       matrix:
